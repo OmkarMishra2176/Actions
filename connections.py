@@ -1,8 +1,10 @@
 
-from dotenv import load_dotenv
-from sqlalchemy import create_engine, text, String
-from sqlalchemy.orm import sessionmaker, DeclarativeBase, Mapped, mapped_column
 import os
+from collections.abc import Generator
+
+from dotenv import load_dotenv
+from sqlalchemy import String, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 
 class Base(DeclarativeBase):
@@ -44,18 +46,8 @@ if not DATABASE_URL:
 
 engine = create_engine(
     DATABASE_URL,
-    echo=True,
     pool_pre_ping=True
 )
-
-
-with engine.connect() as connection:
-    version = connection.execute(text("SELECT version()")).fetchone()
-    print(f"Connected to database: {version[0]}")
-
-
-Base.metadata.create_all(bind=engine)
-
 
 SessionLocal = sessionmaker(
     autocommit=False,
@@ -64,35 +56,9 @@ SessionLocal = sessionmaker(
 )
 
 
-with SessionLocal() as db:
-
-    if db.get(Avengers, 1) is None:
-        iron_man = Avengers(
-            id=1,
-            name="Iron Man",
-            superpower="Genius-level intellect",
-            team="Avengers"
-        )
-
-        db.add(iron_man)
-        db.commit()
-
-        print("Iron Man added successfully!")
-    else:
-        print("Iron Man already exists!")
-
-
-with SessionLocal() as db:
-
-    avengers = db.query(Avengers).all()
-
-    for avenger in avengers:
-        print(
-            f"ID: {avenger.id} | "
-            f"Name: {avenger.name} | "
-            f"Superpower: {avenger.superpower} | "
-            f"Team: {avenger.team}"
-        )
-
-
-engine.dispose()
+def get_db() -> Generator[Session, None, None]:
+    db: Session = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
